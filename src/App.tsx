@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ControlsPanel } from './components/controls-panel';
 import {
   AppShell,
@@ -16,12 +16,21 @@ import { Scene3D } from './components/scene-3d';
 import { SideViewChart } from './components/side-view-chart';
 import { TopViewHeatmap } from './components/top-view-heatmap';
 import { runSimulation } from './lib/run-simulation';
+import {
+  loadSimulationParams,
+  saveSimulationParams,
+} from './lib/simulation-params-storage';
 import { SOURCE_MODE_LABELS, usesContrastRatioTitle } from './lib/source-mode';
-import { FOUR_POINTS_DEFAULTS } from './types/simulation';
 import type { SimulationParams } from './types/simulation';
 
 const App = () => {
-  const [params, setParams] = useState<SimulationParams>(FOUR_POINTS_DEFAULTS);
+  const [params, setParams] = useState<SimulationParams>(() => {
+    return loadSimulationParams();
+  });
+
+  useEffect(() => {
+    saveSimulationParams(params);
+  }, [params]);
 
   const result = useMemo(() => {
     return runSimulation(params);

@@ -295,6 +295,8 @@ showLegend: false, showBothEmitters: true, autoScale: true
 
 **Reset** restores the current mode's defaults.
 
+Settings are persisted in `localStorage` under the key `lambertian-simulation-params` and restored on load. Invalid or missing values fall back to the defaults for the stored source mode.
+
 ---
 
 ## Views and visualization
@@ -576,7 +578,7 @@ SimulationResult
 └──────────────────┴─────────────────────┴─────────────────┘
 ```
 
-No server, WebSocket, or persistence — all state is in-memory for the session.
+No server or WebSocket — simulation parameters persist in `localStorage` across page reloads.
 
 ---
 
