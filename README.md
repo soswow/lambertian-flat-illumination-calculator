@@ -644,6 +644,22 @@ npm run preview  # Serve dist/ locally
 npm run lint
 ```
 
+### Deploy to GitHub Pages
+
+The app is published from the `gh-pages` branch to:
+
+https://soswow.github.io/lambertian-flat-illumination-calculator
+
+One-time GitHub setup: **Settings → Pages → Deploy from branch → `gh-pages` → `/ (root)`**.
+
+Deploy a new build:
+
+```bash
+npm run deploy
+```
+
+This runs `npm run build`, then pushes the contents of `dist/` to the `gh-pages` branch.
+
 ---
 
 ## Extending the project
