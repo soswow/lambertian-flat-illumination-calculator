@@ -101,8 +101,10 @@ export const MODE_DEFAULTS: Record<SourceMode, SimulationParams> = {
   'two-points': TWO_POINTS_DEFAULTS,
 };
 
-export const LINE_LENGTH_MAX: Record<SourceMode, number | null> = {
-  'four-points': 6,
-  'light-bars': 2,
-  'two-points': null,
+/** Single default used on first load, reset, and as fallback when parsing localStorage. */
+export const DEFAULT_SIMULATION_PARAMS: SimulationParams = {
+  ...FOUR_POINTS_DEFAULTS,
+  autoScale: true,
 };
+
+export const LINE_LENGTH_SLIDER_MAX = 6;

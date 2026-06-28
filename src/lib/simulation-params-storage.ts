@@ -1,7 +1,6 @@
 import {
-  FOUR_POINTS_DEFAULTS,
-  LINE_LENGTH_MAX,
-  MODE_DEFAULTS,
+  DEFAULT_SIMULATION_PARAMS,
+  LINE_LENGTH_SLIDER_MAX,
   type SimulationParams,
   type SourceMode,
 } from '../types/simulation';
@@ -26,43 +25,72 @@ const parseBoolean = (value: unknown, fallback: boolean): boolean => {
   return typeof value === 'boolean' ? value : fallback;
 };
 
+const parseAutoScale = (value: unknown): boolean => {
+  if (value === undefined) {
+    return true;
+  }
+
+  return typeof value === 'boolean' ? value : true;
+};
+
 const parseSimulationParams = (value: unknown): SimulationParams => {
   if (!value || typeof value !== 'object') {
-    return FOUR_POINTS_DEFAULTS;
+    return DEFAULT_SIMULATION_PARAMS;
   }
 
   const record = value as Record<string, unknown>;
   const sourceMode = isSourceMode(record.sourceMode)
     ? record.sourceMode
-    : FOUR_POINTS_DEFAULTS.sourceMode;
-  const defaults = MODE_DEFAULTS[sourceMode];
-  const lineLengthMax = LINE_LENGTH_MAX[sourceMode] ?? defaults.lineLength;
+    : DEFAULT_SIMULATION_PARAMS.sourceMode;
 
   return {
     sourceMode,
-    angleDeg: clampNumber(record.angleDeg, defaults.angleDeg, -90, 90),
-    receiverHalfWidth: clampNumber(record.receiverHalfWidth, defaults.receiverHalfWidth, 0.1, 2),
-    distance: clampNumber(record.distance, defaults.distance, 0.5, 8),
-    xyScale: clampNumber(record.xyScale, defaults.xyScale, 0.1, 10),
-    irradianceMax: clampNumber(record.irradianceMax, defaults.irradianceMax, 0.01, 1),
-    irradianceMin: clampNumber(record.irradianceMin, defaults.irradianceMin, 0, 0.15),
-    lineLength: clampNumber(record.lineLength, defaults.lineLength, 0, lineLengthMax),
-    showLegend: parseBoolean(record.showLegend, defaults.showLegend),
-    showBothEmitters: parseBoolean(record.showBothEmitters, defaults.showBothEmitters),
-    autoScale: parseBoolean(record.autoScale, defaults.autoScale),
+    angleDeg: clampNumber(record.angleDeg, DEFAULT_SIMULATION_PARAMS.angleDeg, -90, 90),
+    receiverHalfWidth: clampNumber(
+      record.receiverHalfWidth,
+      DEFAULT_SIMULATION_PARAMS.receiverHalfWidth,
+      0.1,
+      2,
+    ),
+    distance: clampNumber(record.distance, DEFAULT_SIMULATION_PARAMS.distance, 0.5, 8),
+    xyScale: clampNumber(record.xyScale, DEFAULT_SIMULATION_PARAMS.xyScale, 0.1, 10),
+    irradianceMax: clampNumber(
+      record.irradianceMax,
+      DEFAULT_SIMULATION_PARAMS.irradianceMax,
+      0.01,
+      1,
+    ),
+    irradianceMin: clampNumber(
+      record.irradianceMin,
+      DEFAULT_SIMULATION_PARAMS.irradianceMin,
+      0,
+      0.15,
+    ),
+    lineLength: clampNumber(
+      record.lineLength,
+      DEFAULT_SIMULATION_PARAMS.lineLength,
+      0,
+      LINE_LENGTH_SLIDER_MAX,
+    ),
+    showLegend: parseBoolean(record.showLegend, DEFAULT_SIMULATION_PARAMS.showLegend),
+    showBothEmitters: parseBoolean(
+      record.showBothEmitters,
+      DEFAULT_SIMULATION_PARAMS.showBothEmitters,
+    ),
+    autoScale: parseAutoScale(record.autoScale),
   };
 };
 
 export const loadSimulationParams = (): SimulationParams => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return FOUR_POINTS_DEFAULTS;
+    if (raw === null) {
+      return DEFAULT_SIMULATION_PARAMS;
     }
 
     return parseSimulationParams(JSON.parse(raw) as unknown);
   } catch {
-    return FOUR_POINTS_DEFAULTS;
+    return DEFAULT_SIMULATION_PARAMS;
   }
 };
 

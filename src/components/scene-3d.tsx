@@ -3,7 +3,7 @@ import { Grid, Line, OrbitControls } from '@react-three/drei';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { viridisRgb } from '../lib/viridis';
-import { usesPointMarkers } from '../lib/source-mode';
+import { EMITTER_BAR_LINE_STYLE } from '../lib/emitter-visual-styles';
 import type { SimulationParams, SimulationResult } from '../types/simulation';
 
 interface Scene3DProps {
@@ -90,6 +90,7 @@ const LineSourceMarkers = ({
   showMirrored,
   mirroredX,
   mirroredZ,
+  thinBar = false,
 }: {
   centerX: number;
   centerZ: number;
@@ -97,8 +98,12 @@ const LineSourceMarkers = ({
   showMirrored: boolean;
   mirroredX: number;
   mirroredZ: number;
+  thinBar?: boolean;
 }) => {
   const halfLine = lineLength / 2;
+  const barLineWidth = thinBar
+    ? EMITTER_BAR_LINE_STYLE.thin.sceneLineWidth
+    : EMITTER_BAR_LINE_STYLE.thick.sceneLineWidth;
 
   const primaryPoints: [number, number, number][] = [
     [centerX, centerZ, -halfLine],
@@ -112,16 +117,8 @@ const LineSourceMarkers = ({
 
   return (
     <>
-      <Line points={primaryPoints} color="#ff5c5c" lineWidth={3} />
-      {showMirrored ? <Line points={mirroredPoints} color="#ff5c5c" lineWidth={3} /> : null}
-      {[primaryPoints[0], primaryPoints[1]].map((point, index) => {
-        return (
-          <mesh key={`primary-end-${index}`} position={point}>
-            <sphereGeometry args={[0.06, 12, 12]} />
-            <meshStandardMaterial color="#ff8888" />
-          </mesh>
-        );
-      })}
+      <Line points={primaryPoints} color="#ff5c5c" lineWidth={barLineWidth} />
+      {showMirrored ? <Line points={mirroredPoints} color="#ff5c5c" lineWidth={barLineWidth} /> : null}
     </>
   );
 };
@@ -178,8 +175,21 @@ const SceneContent = ({ result, params }: Scene3DProps) => {
         <ReceiverOutline receiverHalfWidth={params.receiverHalfWidth} />
         <ReferenceLines result={result} showBoth={params.showBothEmitters} />
 
-        {usesPointMarkers(params.sourceMode) ? (
+        {params.sourceMode === 'two-points' ? (
           <PointSourceMarkers pointSources={result.pointSources} />
+        ) : params.sourceMode === 'four-points' ? (
+          <>
+            <LineSourceMarkers
+              centerX={result.primaryCenter.x}
+              centerZ={result.primaryCenter.z}
+              mirroredX={result.mirroredCenter.x}
+              mirroredZ={result.mirroredCenter.z}
+              lineLength={params.lineLength}
+              showMirrored={params.showBothEmitters}
+              thinBar
+            />
+            <PointSourceMarkers pointSources={result.pointSources} />
+          </>
         ) : (
           <LineSourceMarkers
             centerX={result.primaryCenter.x}

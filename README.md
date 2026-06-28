@@ -252,54 +252,42 @@ All parameters live in `SimulationParams` (`src/types/simulation.ts`).
 | `xyScale` | number | 0.1 … 10.0 | Side view zoom: larger value = more zoomed in |
 | `irradianceMax` | number | 0.01 … 1.0 | Manual color scale maximum (disabled when auto scale on) |
 | `irradianceMin` | number | 0 … 0.15 | Manual color scale minimum (disabled when auto scale on) |
-| `lineLength` | number | 0 … max† | Total bar length along Y |
+| `lineLength` | number | 0 … 6 | Total bar length along Y (slider disabled in two-points mode) |
 | `showLegend` | boolean | — | Show legend overlay on side view |
 | `showBothEmitters` | boolean | — | Include mirrored emitter at −X |
 | `autoScale` | boolean | — | Auto-fit irradiance color scale to data (+10% padding) |
 
-† **`lineLength` max by mode:**
+### Defaults and persistence
 
-| Mode | Max | Slider |
-|------|-----|--------|
-| `four-points` | 6 | enabled |
-| `light-bars` | 2 | enabled |
-| `two-points` | — | **disabled** |
+One shared parameter set applies to every source mode. Switching mode only changes `sourceMode`; all slider and checkbox values stay as they are.
 
-### Default parameter sets
-
-Switching mode loads the corresponding entry from `MODE_DEFAULTS`:
-
-**`four-points` (`FOUR_POINTS_DEFAULTS`):**
+**`DEFAULT_SIMULATION_PARAMS`** (also used by **Reset** and first-time load):
 
 ```
+sourceMode: four-points
 angleDeg: −30, receiverHalfWidth: 1.0, distance: 4.0, xyScale: 3.5
 irradianceMax: 0.039, irradianceMin: 0.031, lineLength: 4
 showLegend: false, showBothEmitters: true, autoScale: true
 ```
 
-**`light-bars` (`LIGHT_BARS_DEFAULTS`):**
+`MODE_DEFAULTS` in `simulation.ts` documents historical per-mode examples only; the UI does not load them when changing mode.
 
-```
-angleDeg: −27.5, receiverHalfWidth: 1.0, distance: 4.0, xyScale: 3.5
-irradianceMax: 0.039, irradianceMin: 0.031, lineLength: 0.5
-showLegend: false, showBothEmitters: true, autoScale: false
-```
+Settings are persisted in `localStorage` under the key `lambertian-simulation-params` and restored on load. Invalid or missing fields fall back to `DEFAULT_SIMULATION_PARAMS`.
 
-**`two-points` (`TWO_POINTS_DEFAULTS`):**
-
-```
-angleDeg: −30, receiverHalfWidth: 1.0, distance: 4.0, xyScale: 3.5
-irradianceMax: 0.039, irradianceMin: 0.031, lineLength: 0
-showLegend: false, showBothEmitters: true, autoScale: true
-```
-
-**Reset** restores the current mode's defaults.
-
-Settings are persisted in `localStorage` under the key `lambertian-simulation-params` and restored on load. Invalid or missing values fall back to the defaults for the stored source mode.
+Panel split ratios (`sideViewWidthRatio`, `topRowHeightRatio`) are stored under `lambertian-layout-settings`.
 
 ---
 
 ## Views and visualization
+
+### Resizable view layout (`resizable-views-layout.tsx`)
+
+The side view, top view, and 3D view share a resizable grid:
+
+- **Vertical drag handle** between side and top views adjusts their relative width
+- **Horizontal drag handle** between the top row and 3D view adjusts the height of the chart row vs. the 3D panel
+
+Split ratios are clamped and saved to `localStorage`. On viewports under 900px wide the panels stack vertically and resize handles are hidden.
 
 ### Control panel (`controls-panel.tsx`)
 
@@ -310,7 +298,7 @@ Left sidebar with:
 - Checkboxes for legend, both emitters, auto scale
 - Reset button
 
-Sliders for min/max irradiance are **disabled** when `autoScale` is true.
+Sliders for min/max irradiance are **disabled** when `autoScale` is true, but still show the live auto-computed range. Turning auto scale off keeps those values as the manual scale.
 
 ### Side view (`side-view-chart.tsx`)
 
@@ -364,33 +352,35 @@ Camera default position: `(6, 5, 6)` looking toward `(0, 1.5, 0)`.
 
 ### Contrast ratio (top view title)
 
-Used for **`four-points`** and **`two-points`** modes:
+Used for all source modes:
 
 ```
-contrastRatioPercent = (rawMax − max(rawMin, irradianceMin)) / rawMax × 100
+contrastRatioPercent = (rawMax − rawMin) / rawMax × 100
 ```
 
-Where `rawMin` / `rawMax` are the actual computed grid extrema **before** display padding.
-
-Displayed as: `Top view (contrast ratio: X.XXXXXX%)`
+Where `rawMin` / `rawMax` are the top-view grid extrema before display padding.
 
 ### Diff (top view title)
 
-Used for **`light-bars`** mode:
+Also shown for all modes:
 
-- If `autoScale`: `rawMax − max(rawMin, irradianceMin)`
+- If `autoScale`: top-view display `max − min` (includes padding)
 - Else: `irradianceMax − irradianceMin`
 
-Displayed as: `Top view (diff: X.XXXXXX)`
+Displayed as: `Top view (contrast ratio: X.XXXXXX%, diff: X.XXXXXX)`
 
 ### Auto scale padding
 
-When `autoScale` is true, display range is:
+When `autoScale` is true, each view fits its own data independently:
 
 ```
-displayMin = max(irradianceMin, dataMin) − 10% × (dataMax − displayMin)
-displayMax = dataMax + 10% × (dataMax − displayMin)
+span = dataMax − dataMin
+padding = 10% × span
+displayMin = dataMin − padding
+displayMax = dataMax + padding
 ```
+
+Side and top views may use slightly different ranges under auto scale. The min/max sliders show the **top view** auto range. Turning auto scale off copies that range into the manual sliders; the top view should look unchanged.
 
 ---
 
@@ -505,7 +495,7 @@ Helper flags consumed by UI:
 ```typescript
 usesLineLength(mode)          // four-points, light-bars
 usesPointMarkers(mode)        // four-points, two-points (3D spheres)
-usesContrastRatioTitle(mode)  // four-points, two-points
+formatTopViewTitle(percent, diff) // Top panel title for all modes
 SOURCE_MODE_LABELS[mode]      // Human-readable names
 ```
 
@@ -513,7 +503,8 @@ SOURCE_MODE_LABELS[mode]      // Human-readable names
 
 | Component | Responsibility |
 |-----------|----------------|
-| `App.tsx` | State holder, layout grid, title strings |
+| `App.tsx` | State holder, title strings, wires controls to views |
+| `resizable-views-layout.tsx` | Draggable split layout for side, top, and 3D panels |
 | `controls-panel.tsx` | Mutate `SimulationParams`, mode switching with defaults |
 | `side-view-chart.tsx` | SVG geometry + irradiance polyline |
 | `top-view-heatmap.tsx` | Canvas pixel fill + SVG emitter overlay |
@@ -669,7 +660,7 @@ This runs `npm run build`, then pushes the contents of `dist/` to the `gh-pages`
 ### Adding a new source mode
 
 1. Add a new literal to `SourceMode` in `types/simulation.ts`
-2. Add defaults to `MODE_DEFAULTS` and `LINE_LENGTH_MAX`
+2. Add defaults to `MODE_DEFAULTS` and `LINE_LENGTH_SLIDER_MAX` if needed
 3. Add label and flags in `source-mode.ts`
 4. Implement geometry in `emitter-geometry.ts` if needed
 5. Add irradiance functions in `src/lib/`

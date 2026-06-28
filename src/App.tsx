@@ -6,21 +6,23 @@ import {
   Header,
   MainLayout,
   ViewBody,
-  ViewGrid,
-  ViewPanel,
-  ViewPanelWide,
-  ViewTitle,
   ViewsColumn,
 } from './components/layout-styles';
+import { ResizableViewsLayout } from './components/resizable-views-layout';
 import { Scene3D } from './components/scene-3d';
 import { SideViewChart } from './components/side-view-chart';
 import { TopViewHeatmap } from './components/top-view-heatmap';
+import {
+  loadLayoutSettings,
+  saveLayoutSettings,
+} from './lib/layout-settings-storage';
 import { runSimulation } from './lib/run-simulation';
 import {
   loadSimulationParams,
   saveSimulationParams,
 } from './lib/simulation-params-storage';
-import { SOURCE_MODE_LABELS, usesContrastRatioTitle } from './lib/source-mode';
+import { SOURCE_MODE_LABELS, formatTopViewTitle } from './lib/source-mode';
+import type { LayoutSettings } from './types/layout-settings';
 import type { SimulationParams } from './types/simulation';
 
 const App = () => {
@@ -28,9 +30,17 @@ const App = () => {
     return loadSimulationParams();
   });
 
+  const [layoutSettings, setLayoutSettings] = useState<LayoutSettings>(() => {
+    return loadLayoutSettings();
+  });
+
   useEffect(() => {
     saveSimulationParams(params);
   }, [params]);
+
+  useEffect(() => {
+    saveLayoutSettings(layoutSettings);
+  }, [layoutSettings]);
 
   const result = useMemo(() => {
     return runSimulation(params);
@@ -39,9 +49,7 @@ const App = () => {
   const modeLabel = SOURCE_MODE_LABELS[params.sourceMode];
   const sideTitle = `Side view — ${modeLabel} at ${params.angleDeg.toFixed(1)}°`;
 
-  const topTitle = usesContrastRatioTitle(params.sourceMode)
-    ? `Top view (contrast ratio: ${result.contrastRatioPercent.toFixed(6)}%)`
-    : `Top view (diff: ${result.topViewDiff.toFixed(6)})`;
+  const topTitle = formatTopViewTitle(result.contrastRatioPercent, result.topViewDiff);
 
   return (
     <AppShell>
@@ -55,28 +63,31 @@ const App = () => {
 
       <MainLayout>
         <ControlsColumn>
-          <ControlsPanel params={params} onChange={setParams} />
+          <ControlsPanel
+            params={params}
+            computedIrradianceRange={{
+              min: result.topView.min,
+              max: result.topView.max,
+            }}
+            onChange={setParams}
+          />
         </ControlsColumn>
 
         <ViewsColumn>
-          <ViewGrid>
-            <ViewPanel>
-              <ViewTitle>{sideTitle}</ViewTitle>
-              <SideViewChart result={result} params={params} />
-            </ViewPanel>
-
-            <ViewPanel>
-              <ViewTitle>{topTitle}</ViewTitle>
-              <TopViewHeatmap grid={result.topView} params={params} title={topTitle} />
-            </ViewPanel>
-
-            <ViewPanelWide>
-              <ViewTitle>3D view — drag to orbit, scroll to zoom, right-drag to pan</ViewTitle>
+          <ResizableViewsLayout
+            settings={layoutSettings}
+            onSettingsChange={setLayoutSettings}
+            sideTitle={sideTitle}
+            topTitle={topTitle}
+            sceneTitle="3D view — drag to orbit, scroll to zoom, right-drag to pan"
+            sideView={<SideViewChart result={result} params={params} />}
+            topView={<TopViewHeatmap grid={result.topView} params={params} title={topTitle} />}
+            scene3D={
               <ViewBody>
                 <Scene3D result={result} params={params} />
               </ViewBody>
-            </ViewPanelWide>
-          </ViewGrid>
+            }
+          />
         </ViewsColumn>
       </MainLayout>
     </AppShell>

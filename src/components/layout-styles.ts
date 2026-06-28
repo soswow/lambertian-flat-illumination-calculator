@@ -2,6 +2,7 @@ import styled from '@emotion/styled';
 
 export const AppShell = styled.div`
   min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
   background: #0f1419;
@@ -53,18 +54,56 @@ export const ControlsColumn = styled.aside`
 export const ViewsColumn = styled.section`
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
 `;
 
-export const ViewGrid = styled.div`
+export const ResizableViewsRoot = styled.div`
+  flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  min-height: 0;
   padding: 0.75rem;
+  gap: 0;
 
   @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    gap: 0.75rem;
+
+    [data-resize-handle] {
+      display: none;
+    }
+  }
+`;
+
+export const ResizeHandle = styled.div<{ orientation: 'horizontal' | 'vertical' }>`
+  flex-shrink: 0;
+  background: #2a3441;
+  transition: background 0.15s;
+  z-index: 2;
+  touch-action: none;
+
+  ${(props) => {
+    if (props.orientation === 'vertical') {
+      return `
+        width: 6px;
+        cursor: col-resize;
+        margin: 0 -1px;
+      `;
+    }
+
+    return `
+      height: 6px;
+      cursor: row-resize;
+      margin: -1px 0;
+    `;
+  }}
+
+  &:hover,
+  &[data-dragging='true'] {
+    background: #4da3ff;
   }
 `;
 
@@ -74,13 +113,13 @@ export const ViewPanel = styled.div`
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  min-height: 280px;
+  min-height: 0;
   overflow: hidden;
-`;
 
-export const ViewPanelWide = styled(ViewPanel)`
-  grid-column: 1 / -1;
-  min-height: 420px;
+  @media (max-width: 900px) {
+    min-height: 280px;
+    flex-shrink: 0;
+  }
 `;
 
 export const ViewTitle = styled.h2`
@@ -96,6 +135,22 @@ export const ViewBody = styled.div`
   flex: 1;
   position: relative;
   min-height: 0;
+`;
+
+export const HeatmapFit = styled.div`
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+`;
+
+export const HeatmapSquare = styled.div`
+  position: relative;
+  aspect-ratio: 1;
+  width: min(100cqw, 100cqh);
+  height: auto;
 `;
 
 export const ControlsPanelRoot = styled.div`

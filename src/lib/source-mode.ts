@@ -14,8 +14,11 @@ export const usesPointMarkers = (sourceMode: SourceMode): boolean => {
   return sourceMode === 'four-points' || sourceMode === 'two-points';
 };
 
-export const usesContrastRatioTitle = (sourceMode: SourceMode): boolean => {
-  return sourceMode === 'four-points' || sourceMode === 'two-points';
+export const formatTopViewTitle = (
+  contrastRatioPercent: number,
+  topViewDiff: number,
+): string => {
+  return `Top view (contrast ratio: ${contrastRatioPercent.toFixed(6)}%, diff: ${topViewDiff.toFixed(6)})`;
 };
 
 export const emitterLegendLabel = (sourceMode: SourceMode): string => {

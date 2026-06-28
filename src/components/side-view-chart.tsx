@@ -154,10 +154,10 @@ export const SideViewChart = ({ result, params }: SideViewChartProps) => {
 
         {/* Irradiance axis ticks */}
         <text x={CHART_WIDTH - MARGIN.right + 6} y={MARGIN.top + 4} fill="#4ade80" fontSize="10">
-          {result.sideView.max.toFixed(4)}
+          {result.sideView.max.toFixed(6)}
         </text>
         <text x={CHART_WIDTH - MARGIN.right + 6} y={MARGIN.top + plotHeight} fill="#4ade80" fontSize="10">
-          {result.sideView.min.toFixed(4)}
+          {result.sideView.min.toFixed(6)}
         </text>
       </svg>
 

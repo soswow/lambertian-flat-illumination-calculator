@@ -2,8 +2,8 @@ import { useCallback } from 'react';
 import { SOURCE_MODE_LABELS, usesLineLength } from '../lib/source-mode';
 import type { SimulationParams, SourceMode } from '../types/simulation';
 import {
-  LINE_LENGTH_MAX,
-  MODE_DEFAULTS,
+  DEFAULT_SIMULATION_PARAMS,
+  LINE_LENGTH_SLIDER_MAX,
 } from '../types/simulation';
 import {
   CheckboxRow,
@@ -15,6 +15,7 @@ import {
 
 interface ControlsPanelProps {
   params: SimulationParams;
+  computedIrradianceRange: { min: number; max: number };
   onChange: (next: SimulationParams) => void;
 }
 
@@ -62,7 +63,11 @@ const SliderControl = ({
 
 const SOURCE_MODES: SourceMode[] = ['four-points', 'light-bars', 'two-points'];
 
-export const ControlsPanel = ({ params, onChange }: ControlsPanelProps) => {
+export const ControlsPanel = ({
+  params,
+  computedIrradianceRange,
+  onChange,
+}: ControlsPanelProps) => {
   const patch = useCallback(
     (partial: Partial<SimulationParams>) => {
       onChange({ ...params, ...partial });
@@ -71,18 +76,20 @@ export const ControlsPanel = ({ params, onChange }: ControlsPanelProps) => {
   );
 
   const setMode = (sourceMode: SourceMode) => {
-    onChange({
-      ...MODE_DEFAULTS[sourceMode],
-      sourceMode,
-    });
+    patch({ sourceMode });
   };
 
   const reset = () => {
-    onChange(MODE_DEFAULTS[params.sourceMode]);
+    onChange(DEFAULT_SIMULATION_PARAMS);
   };
 
-  const lineLengthMax = LINE_LENGTH_MAX[params.sourceMode];
   const lineLengthEnabled = usesLineLength(params.sourceMode);
+  const irradianceMin = params.autoScale
+    ? computedIrradianceRange.min
+    : params.irradianceMin;
+  const irradianceMax = params.autoScale
+    ? computedIrradianceRange.max
+    : params.irradianceMax;
 
   return (
     <ControlsPanelRoot>
@@ -153,25 +160,27 @@ export const ControlsPanel = ({ params, onChange }: ControlsPanelProps) => {
 
       <SliderControl
         label="Max irradiance"
-        value={params.irradianceMax}
+        value={irradianceMax}
         min={0.01}
         max={1}
         step={0.001}
+        format={(value) => value.toFixed(6)}
         disabled={params.autoScale}
-        onChange={(irradianceMax) => {
-          patch({ irradianceMax });
+        onChange={(nextIrradianceMax) => {
+          patch({ irradianceMax: nextIrradianceMax });
         }}
       />
 
       <SliderControl
         label="Min irradiance"
-        value={params.irradianceMin}
+        value={irradianceMin}
         min={0}
         max={0.15}
         step={0.001}
+        format={(value) => value.toFixed(6)}
         disabled={params.autoScale}
-        onChange={(irradianceMin) => {
-          patch({ irradianceMin });
+        onChange={(nextIrradianceMin) => {
+          patch({ irradianceMin: nextIrradianceMin });
         }}
       />
 
@@ -179,7 +188,7 @@ export const ControlsPanel = ({ params, onChange }: ControlsPanelProps) => {
         label="Bar length"
         value={params.lineLength}
         min={0}
-        max={lineLengthMax ?? 0}
+        max={lineLengthEnabled ? LINE_LENGTH_SLIDER_MAX : 0}
         step={0.05}
         disabled={!lineLengthEnabled}
         onChange={(lineLength) => {
@@ -214,7 +223,17 @@ export const ControlsPanel = ({ params, onChange }: ControlsPanelProps) => {
           type="checkbox"
           checked={params.autoScale}
           onChange={(event) => {
-            patch({ autoScale: event.target.checked });
+            const autoScale = event.target.checked;
+            if (autoScale) {
+              patch({ autoScale: true });
+              return;
+            }
+
+            patch({
+              autoScale: false,
+              irradianceMin: computedIrradianceRange.min,
+              irradianceMax: computedIrradianceRange.max,
+            });
           }}
         />
         Auto scale irradiance

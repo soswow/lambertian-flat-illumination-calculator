@@ -23,26 +23,39 @@ const buildReceiverSamples = (receiverHalfWidth: number): Float64Array => {
   return samples;
 };
 
-const summarizeGrid = (
+const findValueExtents = (...valueArrays: Float64Array[]): { min: number; max: number } => {
+  let minValue = Number.POSITIVE_INFINITY;
+  let maxValue = Number.NEGATIVE_INFINITY;
+
+  for (const values of valueArrays) {
+    for (let index = 0; index < values.length; index++) {
+      minValue = Math.min(minValue, values[index]);
+      maxValue = Math.max(maxValue, values[index]);
+    }
+  }
+
+  return { min: minValue, max: maxValue };
+};
+
+const computeAutoDisplayScale = (values: Float64Array): { min: number; max: number } => {
+  const { min: dataMin, max: dataMax } = findValueExtents(values);
+  const span = dataMax - dataMin;
+  const padding = (span > 0 ? span : dataMax > 0 ? dataMax : 1) * 0.1;
+
+  return {
+    min: dataMin - padding,
+    max: dataMax + padding,
+  };
+};
+
+const computeViewDisplayScale = (
   values: Float64Array,
   irradianceMin: number,
   autoScale: boolean,
   irradianceMax: number,
 ): { min: number; max: number } => {
-  let minValue = Number.POSITIVE_INFINITY;
-  let maxValue = Number.NEGATIVE_INFINITY;
-
-  for (let index = 0; index < values.length; index++) {
-    minValue = Math.min(minValue, values[index]);
-    maxValue = Math.max(maxValue, values[index]);
-  }
-
   if (autoScale) {
-    const padding = (maxValue - Math.max(irradianceMin, minValue)) * 0.1;
-    return {
-      min: Math.max(irradianceMin, minValue) - padding,
-      max: maxValue + padding,
-    };
+    return computeAutoDisplayScale(values);
   }
 
   return { min: irradianceMin, max: irradianceMax };
@@ -52,22 +65,15 @@ const buildTopViewGrid = (
   x: Float64Array,
   y: Float64Array,
   values: Float64Array,
-  params: SimulationParams,
+  displayScale: { min: number; max: number },
 ): IrradianceGrid => {
-  const scale = summarizeGrid(
-    values,
-    params.irradianceMin,
-    params.autoScale,
-    params.irradianceMax,
-  );
-
   return {
     x,
     y,
     values,
     samplePoints: TOP_VIEW_SAMPLES,
-    min: scale.min,
-    max: scale.max,
+    min: displayScale.min,
+    max: displayScale.max,
   };
 };
 
@@ -132,13 +138,6 @@ export const runSimulation = (params: SimulationParams): SimulationResult => {
     sideIrradiance = sumSideContributions(xReceiver, primarySide, mirroredSide);
   }
 
-  const sideScale = summarizeGrid(
-    sideIrradiance,
-    params.irradianceMin,
-    params.autoScale,
-    params.irradianceMax,
-  );
-
   let topRaw: { x: Float64Array; y: Float64Array; values: Float64Array };
 
   if (params.sourceMode === 'light-bars') {
@@ -160,19 +159,30 @@ export const runSimulation = (params: SimulationParams): SimulationResult => {
     );
   }
 
-  const topView = buildTopViewGrid(topRaw.x, topRaw.y, topRaw.values, params);
+  const sideDisplayScale = computeViewDisplayScale(
+    sideIrradiance,
+    params.irradianceMin,
+    params.autoScale,
+    params.irradianceMax,
+  );
 
-  let rawMin = Number.POSITIVE_INFINITY;
-  let rawMax = Number.NEGATIVE_INFINITY;
-  for (let index = 0; index < topRaw.values.length; index++) {
-    rawMin = Math.min(rawMin, topRaw.values[index]);
-    rawMax = Math.max(rawMax, topRaw.values[index]);
-  }
+  const topDisplayScale = computeViewDisplayScale(
+    topRaw.values,
+    params.irradianceMin,
+    params.autoScale,
+    params.irradianceMax,
+  );
+
+  const topView = buildTopViewGrid(topRaw.x, topRaw.y, topRaw.values, topDisplayScale);
+
+  const topExtents = findValueExtents(topRaw.values);
 
   const contrastRatioPercent =
-    rawMax > 0 ? ((rawMax - Math.max(params.irradianceMin, rawMin)) / rawMax) * 100 : 0;
+    topExtents.max > 0
+      ? ((topExtents.max - topExtents.min) / topExtents.max) * 100
+      : 0;
   const topViewDiff = params.autoScale
-    ? rawMax - Math.max(params.irradianceMin, rawMin)
+    ? topDisplayScale.max - topDisplayScale.min
     : params.irradianceMax - params.irradianceMin;
 
   return {
@@ -183,8 +193,8 @@ export const runSimulation = (params: SimulationParams): SimulationResult => {
     sideView: {
       xReceiver,
       irradiance: sideIrradiance,
-      min: sideScale.min,
-      max: sideScale.max,
+      min: sideDisplayScale.min,
+      max: sideDisplayScale.max,
     },
     topView,
     contrastRatioPercent,
